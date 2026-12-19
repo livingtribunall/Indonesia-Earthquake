@@ -72,15 +72,15 @@ def bronze_items() -> list[tuple[str, bytes]]:
     items.append((bronze_key("m5", SYNTHETIC_RUN), json.dumps(SYNTHETIC_M5).encode()))
     return items
 
-def dbt_build(data_dir: Path, backend: str) -> None:
-    """Jalankan dbt build (target local) dengan bronze di data_dir."""
+def run_dbt(data_dir: Path, backend: str, command: str = "build"):
+    """Jalankan perintah dbt (target local) dengan bronze di data_dir."""
     with pytest.MonkeyPatch.context() as mp:
         mp.setenv("STORAGE_BACKEND", backend)
         mp.setenv("LOCAL_DATA_DIR", data_dir.as_posix())
         mp.setenv("DBT_TARGET", "local")
-        result = dbtRunner().invoke(
+        return dbtRunner().invoke(
             [
-                "build",
+                *command.split(),
                 "--project-dir", str(DBT_DIR),
                 "--profiles-dir", str(DBT_DIR),
                 "--target", "local",
@@ -90,6 +90,9 @@ def dbt_build(data_dir: Path, backend: str) -> None:
                 "--quiet",
             ]
         )
+
+def dbt_build(data_dir: Path, backend: str) -> None:
+    result = run_dbt(data_dir, backend)
     assert result.success, f"dbt build gagal: {result.exception}"
 
 # local: bronze berupa file JSON; motherduck: bronze berupa tabel raw.bmkg_files
@@ -238,3 +241,21 @@ def test_gold_magnitude_bands_always_complete(warehouse):
         ("6.0 - 6.9", 1),
         (">= 7.0", 0),
     ]
+
+def test_quality_tests_flag_out_of_range_values(tmp_path):
+    # magnitudo 12 -> error (mustahil); latitude 20 (di luar Indonesia) -> cukup warn
+    record = dict(SYNTHETIC_M5["Infogempa"]["gempa"][0])
+    record.update({"Coordinates": "20.00,126.81", "Magnitude": "12.0"})
+    payload = json.dumps({"Infogempa": {"gempa": [record]}}).encode()
+    LocalStorage(tmp_path).write(bronze_key("m5", RUN_1), payload)
+
+    result = run_dbt(tmp_path, "local")
+    assert not result.success
+    status = {r.node.name: str(r.status) for r in result.result.results}
+
+    def test_status(column: str) -> str:
+        prefix = f"value_between_silver_earthquakes_{column}"
+        return next(v for name, v in status.items() if name.startswith(prefix))
+
+    assert test_status("magnitude") == "fail"
+    assert test_status("latitude") == "warn"

@@ -22,16 +22,38 @@ models:
         description: Lintang episenter dalam derajat desimal (negatif = selatan).
         data_tests:
           - not_null
+          # warn, bukan error: BMKG kadang melaporkan gempa di luar wilayah Indonesia;
+          # cukup ditandai, jangan sampai menahan refresh gold
+          - value_between:
+              arguments:
+                min_value: -15
+                max_value: 10
+              config:
+                severity: warn
       - name: longitude
         description: Bujur episenter dalam derajat desimal (positif = timur).
         data_tests:
           - not_null
+          - value_between:
+              arguments:
+                min_value: 90
+                max_value: 145
+              config:
+                severity: warn
       - name: magnitude
         description: Magnitudo gempa.
         data_tests:
           - not_null
+          - value_between:
+              arguments:
+                min_value: 0
+                max_value: 10
       - name: depth_km
         description: Kedalaman hiposenter dalam kilometer.
+        data_tests:
+          - value_between:
+              arguments:
+                min_value: 0
       - name: region
         description: >
           Deskripsi lokasi dari BMKG, mis. "Pusat gempa berada di laut 201 km

@@ -26,6 +26,11 @@ models:
         description: Key/path bronze asal record (bronze/bmkg/{feed}/dt=.../{feed}_{ts}.json).
       - name: feed
         description: "Feed BMKG asal record: latest, m5 (M >= 5.0), atau felt (dirasakan)."
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ["latest", "m5", "felt"]
       - name: ingested_at
         description: Waktu file di-ingest (UTC), diambil dari nama file.
       - name: date_wib_raw
