@@ -22,6 +22,9 @@ jobs:
       STORAGE_BACKEND: motherduck
       DBT_TARGET: prod
       MOTHERDUCK_TOKEN: ${{ secrets.MOTHERDUCK_TOKEN }}
+      # Opsional: kalau secret kosong, langkah notifikasi dilewati tanpa error
+      TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+      TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
     steps:
       - uses: actions/checkout@v4
 
@@ -42,6 +45,11 @@ jobs:
       - name: dbt build ke MotherDuck
         run: uv run dbt build --project-dir dbt --profiles-dir dbt --target prod
 
+      # Gempa M >= 5 dalam 24 jam terakhir yang belum pernah dikirim
+      # (dicatat di ops.notified_events, jadi tidak ada notifikasi ganda)
+      - name: Notifikasi gempa baru M >= 5
+        run: uv run python -m ingestion.notify new-quakes
+
       # Gagal (error) kalau raw.bmkg_files tidak mendapat data baru > 6 jam,
       # mis. ingest terus gagal tanpa ketahuan
       - name: dbt source freshness
@@ -52,3 +60,7 @@ jobs:
         run: |
           echo "Ingest BMKG gagal untuk minimal satu feed, lihat log langkah 'Ingest BMKG ke MotherDuck'."
           exit 1
+
+      - name: Notifikasi workflow gagal
+        if: failure()
+        run: uv run python -m ingestion.notify failure
