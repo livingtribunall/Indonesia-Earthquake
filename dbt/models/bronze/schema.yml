@@ -9,6 +9,15 @@ sources:
       - name: bmkg_files
         description: >
           Satu baris per respons mentah BMKG per run, pengganti satu file JSON bronze.
+        config:
+          # waktu ingest diambil dari key: ..._{YYYYMMDDTHHMMSSZ}.json (UTC).
+          # Ingest jalan tiap ~15 menit (cron GitHub bisa telat), jadi >1 jam tanpa
+          # data baru = warn, >6 jam = error.
+          loaded_at_field: >
+            strptime(regexp_extract(source_file, '_([0-9]{8}T[0-9]{6}Z)\.json$', 1), '%Y%m%dT%H%M%SZ')
+          freshness:
+            warn_after: {count: 1, period: hour}
+            error_after: {count: 6, period: hour}
         columns:
           - name: source_file
             description: Key bronze, layout sama dengan file lokal (bronze/bmkg/{feed}/dt=.../{feed}_{ts}.json).

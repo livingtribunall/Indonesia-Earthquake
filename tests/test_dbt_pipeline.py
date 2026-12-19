@@ -7,7 +7,7 @@ LOCAL_DATA_DIR menunjuk ke folder itu. Hasilnya dicek langsung dari DuckDB.
 
 import json
 import shutil
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import duckdb
@@ -259,3 +259,16 @@ def test_quality_tests_flag_out_of_range_values(tmp_path):
 
     assert test_status("magnitude") == "fail"
     assert test_status("latitude") == "warn"
+
+@pytest.mark.parametrize(
+    ("age", "expected"),
+    [(timedelta(minutes=5), "pass"), (timedelta(hours=2), "warn"), (timedelta(hours=7), "error")],
+)
+def test_source_freshness(tmp_path, age, expected):
+    ingested_at = datetime.now(UTC).replace(microsecond=0) - age
+    with duckdb.connect(str(tmp_path / "earthquakes.duckdb")) as con:
+        MotherDuckStorage(con).write(bronze_key("m5", ingested_at), b"{}")
+
+    result = run_dbt(tmp_path, "motherduck", "source freshness")
+    statuses = [str(r.status) for r in result.result.results]
+    assert statuses == [expected]

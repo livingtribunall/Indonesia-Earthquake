@@ -42,6 +42,11 @@ jobs:
       - name: dbt build ke MotherDuck
         run: uv run dbt build --project-dir dbt --profiles-dir dbt --target prod
 
+      # Gagal (error) kalau raw.bmkg_files tidak mendapat data baru > 6 jam,
+      # mis. ingest terus gagal tanpa ketahuan
+      - name: dbt source freshness
+        run: uv run dbt source freshness --project-dir dbt --profiles-dir dbt --target prod
+
       - name: Gagalkan job kalau ingest error
         if: steps.ingest.outcome == 'failure'
         run: |
