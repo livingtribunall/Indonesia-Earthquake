@@ -30,6 +30,10 @@ extend-exclude = ["data", "dbt/target", "dbt/dbt_packages"]
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "SIM"]
 
+[tool.ruff.lint.isort]
+# 1 baris kosong setelah import (konsisten dengan gaya 1 baris kosong antar def/class)
+lines-after-imports = 1
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]

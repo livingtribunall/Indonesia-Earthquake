@@ -8,7 +8,6 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Protocol
 
-
 def bronze_key(feed: str, ingested_at: datetime) -> str:
     """Path bronze: bronze/bmkg/{feed}/dt=YYYY-MM-DD/{feed}_{YYYYMMDDTHHMMSSZ}.json"""
     if ingested_at.utcoffset() != timedelta(0):
@@ -17,12 +16,10 @@ def bronze_key(feed: str, ingested_at: datetime) -> str:
     ts = ingested_at.strftime("%Y%m%dT%H%M%SZ")
     return f"bronze/bmkg/{feed}/dt={dt}/{feed}_{ts}.json"
 
-
 class Storage(Protocol):
     def write(self, key: str, data: bytes) -> str:
         """Tulis data ke key, kembalikan lokasi lengkapnya (untuk log)."""
         ...
-
 
 class LocalStorage:
     def __init__(self, base_dir: str | Path) -> None:
@@ -35,7 +32,6 @@ class LocalStorage:
         with path.open("xb") as f:
             f.write(data)
         return str(path)
-
 
 def get_storage() -> Storage:
     backend = os.environ.get("STORAGE_BACKEND", "local").strip().lower()

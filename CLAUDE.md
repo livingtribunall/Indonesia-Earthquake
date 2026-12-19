@@ -153,7 +153,7 @@ Mode lokal (Fase 4): `docker compose --profile streaming up`
 | Orkestrasi | GitHub Actions (cron) | bukan Airflow |
 | Dashboard | Streamlit | |
 | LLM (text-to-SQL) | free tier (Gemini / Groq) | provider bisa diganti via env |
-| Lint/format | `ruff` | |
+| Lint | `ruff check` | tanpa `ruff format` (gaya 1 baris kosong antar def/class) |
 | Test | `pytest` + dbt tests | |
 
 ---
@@ -206,6 +206,9 @@ dimodifikasi atau dihapus.
 
 ## Konvensi
 
+- Gaya kode Python: **1 baris kosong** antar class/function/method (termasuk di
+  level atas modul), bukan 2 seperti PEP 8. Karena itu `ruff format` tidak dipakai
+  (formatter itu selalu memaksa 2 baris); cukup `ruff check`.
 - Semua timestamp disimpan dalam **UTC**. Konversi ke WIB hanya di layer tampilan.
 - Nama tabel/kolom dbt: `snake_case`, bahasa Inggris (`magnitude`, `depth_km`,
   `region`, `felt_description`, `felt_mmi_max`, `potential`, `shakemap`,
@@ -243,7 +246,7 @@ uv sync                                   # install dependency
 uv run python -m ingestion.main           # ingest sekali (STORAGE_BACKEND=local)
 uv run dbt build --project-dir dbt --profiles-dir dbt --target local
 uv run streamlit run app/streamlit_app.py
-uv run ruff check . && uv run ruff format .
+uv run ruff check .                       # lint (JANGAN pakai `ruff format`, lihat Konvensi)
 uv run pytest
 ```
 

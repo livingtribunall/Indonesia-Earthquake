@@ -26,7 +26,6 @@ TIMEOUT_SECONDS = 20.0
 MAX_ATTEMPTS = 3
 BACKOFF_SECONDS = 2.0
 
-
 def make_client() -> httpx.Client:
     return httpx.Client(
         timeout=TIMEOUT_SECONDS,
@@ -34,10 +33,8 @@ def make_client() -> httpx.Client:
         follow_redirects=True,
     )
 
-
 def _is_retryable_status(status: int) -> bool:
     return status == 429 or status >= 500
-
 
 def fetch_feed(client: httpx.Client, feed: str, *, backoff: float = BACKOFF_SECONDS) -> bytes:
     """Ambil satu feed BMKG dan kembalikan body mentahnya.
