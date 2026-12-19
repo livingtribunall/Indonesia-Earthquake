@@ -7,7 +7,7 @@ LOCAL_DATA_DIR menunjuk ke folder itu. Hasilnya dicek langsung dari DuckDB.
 
 import json
 import shutil
-from datetime import datetime
+from datetime import UTC, datetime
 from pathlib import Path
 
 import duckdb
@@ -66,16 +66,10 @@ def write_bronze(data_dir: Path, feed: str, ts: str, content: bytes) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_bytes(content)
 
-@pytest.fixture(scope="module")
-def warehouse(tmp_path_factory):
-    """Bangun bronze dari fixture, jalankan dbt build, kembalikan koneksi DuckDB."""
-    data_dir = tmp_path_factory.mktemp("data")
-    for ts in (RUN_1, RUN_2):
-        for feed in FEEDS:
-            write_bronze(data_dir, feed, ts, (FIXTURES / f"bmkg_{feed}.json").read_bytes())
-    write_bronze(data_dir, "m5", SYNTHETIC_RUN, json.dumps(SYNTHETIC_M5).encode())
-
+def dbt_build(data_dir: Path) -> None:
+    """Jalankan dbt build (target local) dengan bronze di data_dir."""
     with pytest.MonkeyPatch.context() as mp:
+        mp.setenv("STORAGE_BACKEND", "local")
         mp.setenv("LOCAL_DATA_DIR", data_dir.as_posix())
         mp.setenv("DBT_TARGET", "local")
         result = dbtRunner().invoke(
@@ -91,6 +85,17 @@ def warehouse(tmp_path_factory):
             ]
         )
     assert result.success, f"dbt build gagal: {result.exception}"
+
+@pytest.fixture(scope="module")
+def warehouse(tmp_path_factory):
+    """Bangun bronze dari fixture, jalankan dbt build, kembalikan koneksi DuckDB."""
+    data_dir = tmp_path_factory.mktemp("data")
+    for ts in (RUN_1, RUN_2):
+        for feed in FEEDS:
+            write_bronze(data_dir, feed, ts, (FIXTURES / f"bmkg_{feed}.json").read_bytes())
+    write_bronze(data_dir, "m5", SYNTHETIC_RUN, json.dumps(SYNTHETIC_M5).encode())
+
+    dbt_build(data_dir)
 
     # tanpa read_only: dbt-duckdb masih memegang koneksi ke file yang sama di proses ini,
     # dan DuckDB menolak koneksi kedua dengan konfigurasi berbeda
@@ -218,3 +223,30 @@ def test_gold_magnitude_bands_always_complete(warehouse):
         ("6.0 - 6.9", 1),
         (">= 7.0", 0),
     ]
+
+def test_bronze_incremental_reads_only_new_recent_files(tmp_path):
+    for feed in FEEDS:
+        write_bronze(tmp_path, feed, RUN_1, (FIXTURES / f"bmkg_{feed}.json").read_bytes())
+    dbt_build(tmp_path)
+
+    # run berikutnya: satu file baru di partisi hari ini (UTC) + file rusak di partisi
+    # lama. File lama di luar lookback tidak boleh dibaca sama sekali (kalau dibaca,
+    # build gagal karena JSON rusak) dan file yang sudah dimuat tidak boleh dobel.
+    now_ts = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
+    write_bronze(tmp_path, "felt", now_ts, (FIXTURES / "bmkg_felt.json").read_bytes())
+    old = tmp_path / "bronze" / "bmkg" / "m5" / "dt=2000-01-01" / "m5_20000101T000000Z.json"
+    old.parent.mkdir(parents=True)
+    old.write_bytes(b"{ rusak")
+    dbt_build(tmp_path)
+
+    con = duckdb.connect(str(tmp_path / "earthquakes.duckdb"))
+    try:
+        rows = con.execute(
+            "select feed, count(*), count(distinct source_file) "
+            "from bronze_bmkg_records group by 1 order by 1"
+        ).fetchall()
+        assert rows == [("felt", 30, 2), ("latest", 1, 1), ("m5", 15, 1)]
+        (n,) = con.execute("select count(*) from silver_earthquakes").fetchone()
+        assert n == FIXTURE_EVENTS
+    finally:
+        con.close()

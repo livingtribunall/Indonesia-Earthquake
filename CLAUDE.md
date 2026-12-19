@@ -245,6 +245,7 @@ TELEGRAM_CHAT_ID=                # Fase 2
 uv sync                                   # install dependency
 uv run python -m ingestion.main           # ingest sekali (STORAGE_BACKEND=local)
 uv run dbt build --project-dir dbt --profiles-dir dbt --target local
+uv run dbt build --project-dir dbt --profiles-dir dbt --target local --full-refresh  # baca ulang SEMUA bronze (normalnya incremental, hanya beberapa hari terakhir)
 uv run streamlit run app/streamlit_app.py
 uv run ruff check .                       # lint (JANGAN pakai `ruff format`, lihat Konvensi)
 uv run pytest

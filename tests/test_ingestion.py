@@ -5,10 +5,17 @@ from pathlib import Path
 
 import httpx
 import pytest
+from botocore.stub import Stubber
 
 from ingestion.bmkg import FEEDS, fetch_feed
 from ingestion.main import run
-from ingestion.storage import LocalStorage, bronze_key
+from ingestion.storage import (
+    LocalStorage,
+    R2Storage,
+    bronze_key,
+    get_storage,
+    make_r2_client,
+)
 
 FIXTURES = Path(__file__).parent / "fixtures"
 FIXTURE_BY_URL = {url: FIXTURES / f"bmkg_{feed}.json" for feed, url in FEEDS.items()}
@@ -84,3 +91,44 @@ def test_fetch_rejects_non_json():
 
     with make_client(handler) as client, pytest.raises(RuntimeError):
         fetch_feed(client, "latest", backoff=0)
+
+def make_stubbed_r2() -> tuple[R2Storage, Stubber]:
+    # kredensial palsu; Stubber mencegat semua call sehingga tidak ada request jaringan
+    client = make_r2_client("acc123", "key", "secret")
+    return R2Storage("bucket", client), Stubber(client)
+
+def test_r2_storage_writes_with_if_none_match():
+    storage, stub = make_stubbed_r2()
+    key = bronze_key("m5", INGESTED_AT)
+    stub.add_response(
+        "put_object",
+        {},
+        {
+            "Bucket": "bucket",
+            "Key": key,
+            "Body": b"{}",
+            "ContentType": "application/json",
+            "IfNoneMatch": "*",
+        },
+    )
+    with stub:
+        assert storage.write(key, b"{}") == f"r2://bucket/{key}"
+    stub.assert_no_pending_responses()
+
+def test_r2_storage_never_overwrites():
+    storage, stub = make_stubbed_r2()
+    stub.add_client_error("put_object", "PreconditionFailed", http_status_code=412)
+    with stub, pytest.raises(FileExistsError):
+        storage.write(bronze_key("m5", INGESTED_AT), b"{}")
+
+def test_get_storage_r2_requires_env(monkeypatch):
+    monkeypatch.setenv("STORAGE_BACKEND", "r2")
+    for name in ("R2_ACCOUNT_ID", "R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY", "R2_BUCKET"):
+        monkeypatch.setenv(name, "x")
+    monkeypatch.setenv("R2_BUCKET", "")
+    with pytest.raises(ValueError, match="R2_BUCKET"):
+        get_storage()
+    monkeypatch.setenv("R2_BUCKET", "bucket")
+    storage = get_storage()
+    assert isinstance(storage, R2Storage)
+    assert storage.client.meta.endpoint_url == "https://x.r2.cloudflarestorage.com"

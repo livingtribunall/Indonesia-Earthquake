@@ -1,13 +1,32 @@
 -- Staging tipis di atas file bronze BMKG: satu baris per record gempa per file.
--- Materialization: view. Tidak ada casting/parsing di sini (itu tugas silver),
--- hanya membaca JSON mentah dan meratakan `Infogempa.gempa`, yang berupa object
--- tunggal di feed latest dan list di feed m5/felt.
+-- Tidak ada casting/parsing di sini (itu tugas silver), hanya membaca JSON mentah
+-- dan meratakan `Infogempa.gempa`, yang berupa object tunggal di feed latest dan
+-- list di feed m5/felt.
+--
+-- Materialization: incremental (append), bukan view/full rebuild. Di prod file
+-- bronze ada di R2 dan run tiap 15 menit; membaca SEMUA file tiap run akan
+-- menghabiskan kuota baca gratis R2 dalam hitungan minggu. Run incremental hanya
+-- membaca partisi dt beberapa hari terakhir (var bronze_lookback_days, dipangkas
+-- lewat hive partitioning sehingga file lama tidak dibuka) dan melewati file
+-- yang sudah dimuat. `dbt build --full-refresh` membaca ulang semuanya.
+-- Bronze append-only, jadi file yang sudah dimuat tidak pernah berubah.
+
+{{ config(incremental_strategy='append') }}
 
 with files as (
     select
         filename as source_file,
         json as payload
-    from read_json_objects('{{ var("bronze_bmkg_glob") }}', filename = true, format = 'auto')
+    from read_json_objects(
+        '{{ bronze_bmkg_glob() }}',
+        filename = true,
+        format = 'auto',
+        hive_partitioning = true
+    )
+    {% if is_incremental() %}
+    where dt >= '{{ bronze_min_dt() }}'
+        and filename not in (select source_file from {{ this }})
+    {% endif %}
 ),
 
 tagged as (
