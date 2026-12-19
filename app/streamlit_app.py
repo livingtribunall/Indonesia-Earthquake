@@ -92,7 +92,11 @@ def render_map(df: pd.DataFrame) -> None:
         pickable=True,
     )
     view = pdk.ViewState(latitude=-2.5, longitude=118.0, zoom=3.6)
-    deck = pdk.Deck(layers=[layer], initial_view_state=view, tooltip=MAP_TOOLTIP)
+    # map_style "road" = basemap terang Carto (gratis, tanpa token). Default pydeck di
+    # Streamlit mengikuti tema (gelap kalau browser/OS dalam mode gelap).
+    deck = pdk.Deck(
+        layers=[layer], initial_view_state=view, tooltip=MAP_TOOLTIP, map_style="road"
+    )
     st.pydeck_chart(deck, height=480)
 
 def render_latest_table(df: pd.DataFrame) -> None:
