@@ -1,5 +1,20 @@
 version: 2
 
+sources:
+  - name: raw
+    schema: raw
+    description: >
+      Bronze di MotherDuck (STORAGE_BACKEND=motherduck). Diisi ingestion, append-only.
+    tables:
+      - name: bmkg_files
+        description: >
+          Satu baris per respons mentah BMKG per run, pengganti satu file JSON bronze.
+        columns:
+          - name: source_file
+            description: Key bronze, layout sama dengan file lokal (bronze/bmkg/{feed}/dt=.../{feed}_{ts}.json).
+          - name: payload
+            description: Teks JSON respons BMKG apa adanya.
+
 models:
   - name: bronze_bmkg_records
     description: >
@@ -8,7 +23,7 @@ models:
       gempa bisa muncul berkali-kali (lintas run dan lintas feed).
     columns:
       - name: source_file
-        description: Path file bronze asal record.
+        description: Key/path bronze asal record (bronze/bmkg/{feed}/dt=.../{feed}_{ts}.json).
       - name: feed
         description: "Feed BMKG asal record: latest, m5 (M >= 5.0), atau felt (dirasakan)."
       - name: ingested_at

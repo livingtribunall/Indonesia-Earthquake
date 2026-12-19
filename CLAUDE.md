@@ -124,16 +124,16 @@ dicampur dengan BMKG di bronze. Jangan dikerjakan sebelum saya minta.
 ## Arsitektur
 
 ```
-BMKG API ──(GitHub Actions cron ~15 menit)──> Cloudflare R2: bronze/ (raw JSON apa adanya)
+BMKG API ──(GitHub Actions cron ~15 menit)──> MotherDuck: raw.bmkg_files (bronze, JSON apa adanya)
                                                    │
                                        dbt-duckdb  ▼
                                     silver (parsed, typed, dedup)
                                                    │
                                                    ▼
-                                    gold (agregat untuk dashboard)
+                                    gold (agregat untuk dashboard, di MotherDuck)
                                                    │
-                         MotherDuck <──────────────┘
-                              │
+                              ┌────────────────────┘
+                              ▼
             Streamlit Community Cloud: dashboard + "Tanya data gempa" (text-to-SQL)
 ```
 
@@ -147,7 +147,7 @@ Mode lokal (Fase 4): `docker compose --profile streaming up`
 | Bahasa | Python 3.12 | |
 | Package manager | `uv` | |
 | HTTP | `httpx` | timeout + retry sederhana |
-| Object storage | Cloudflare R2 (S3-compatible) | lokal: folder `data/` |
+| Penyimpanan bronze | MotherDuck, tabel `raw.bmkg_files` | lokal: folder `data/`. Cloudflare R2 ditolak: butuh kartu kredit |
 | Transformasi | `dbt-core` + `dbt-duckdb` | |
 | Warehouse serving | MotherDuck | lokal: file `.duckdb` |
 | Orkestrasi | GitHub Actions (cron) | bukan Airflow |
@@ -172,13 +172,13 @@ indonesia-earthquake-data-platform/
 ├── ingestion/
 │   ├── __init__.py
 │   ├── bmkg.py             # fetch 3 endpoint, tanpa transformasi
-│   ├── storage.py          # tulis ke R2 atau folder lokal (berdasarkan env)
+│   ├── storage.py          # tulis ke MotherDuck atau folder lokal (berdasarkan env)
 │   └── main.py             # entrypoint: python -m ingestion.main
 ├── dbt/
 │   ├── dbt_project.yml
 │   ├── profiles.yml        # target: local (duckdb file) & prod (motherduck)
 │   └── models/
-│       ├── bronze/         # source + staging tipis dari file JSON
+│       ├── bronze/         # source + staging tipis dari bronze (file JSON / raw.bmkg_files)
 │       ├── silver/         # parsed, typed, dedup → silver_earthquakes
 │       └── gold/           # agregat per wilayah / magnitudo / waktu
 ├── app/
@@ -202,6 +202,11 @@ bronze/bmkg/{feed}/dt=YYYY-MM-DD/{feed}_{YYYYMMDDTHHMMSSZ}.json
 `_ingested_at` (UTC) di nama file. Bronze bersifat append-only, jangan pernah
 dimodifikasi atau dihapus.
 
+Di prod (`STORAGE_BACKEND=motherduck`) bronze adalah tabel `raw.bmkg_files`
+(`source_file` = key di atas, `payload` = teks JSON apa adanya), satu baris per
+respons. Model dbt `bronze_bmkg_records` membaca file lokal atau tabel ini
+tergantung `STORAGE_BACKEND`.
+
 ---
 
 ## Konvensi
@@ -223,14 +228,11 @@ dimodifikasi atau dihapus.
 ### Environment variables
 
 ```
-STORAGE_BACKEND=local            # local | r2
+STORAGE_BACKEND=local            # local | motherduck
 LOCAL_DATA_DIR=./data
-R2_ACCOUNT_ID=
-R2_ACCESS_KEY_ID=
-R2_SECRET_ACCESS_KEY=
-R2_BUCKET=
 DBT_TARGET=local                 # local | prod
 MOTHERDUCK_TOKEN=
+MOTHERDUCK_DATABASE=indonesia_earthquake
 LLM_PROVIDER=gemini              # gemini | groq
 LLM_API_KEY=
 TELEGRAM_BOT_TOKEN=              # Fase 2
@@ -245,7 +247,6 @@ TELEGRAM_CHAT_ID=                # Fase 2
 uv sync                                   # install dependency
 uv run python -m ingestion.main           # ingest sekali (STORAGE_BACKEND=local)
 uv run dbt build --project-dir dbt --profiles-dir dbt --target local
-uv run dbt build --project-dir dbt --profiles-dir dbt --target local --full-refresh  # baca ulang SEMUA bronze (normalnya incremental, hanya beberapa hari terakhir)
 uv run streamlit run app/streamlit_app.py
 uv run ruff check .                       # lint (JANGAN pakai `ruff format`, lihat Konvensi)
 uv run pytest
@@ -258,7 +259,7 @@ uv run pytest
 ### Fase 1 — MVP pipeline (kerjakan ini dulu)
 1. Scaffold `pyproject.toml`, `.gitignore`, `.env.example`, struktur folder.
 2. Fetch ketiga endpoint BMKG, simpan sebagai fixture, laporkan struktur aslinya ke saya.
-3. `ingestion/` → tulis ke bronze (lokal dulu, R2 menyusul lewat `STORAGE_BACKEND`).
+3. `ingestion/` → tulis ke bronze (lokal dulu, MotherDuck menyusul lewat `STORAGE_BACKEND`).
 4. dbt: bronze source → `silver_earthquakes` (parse, cast, `event_id`, dedup).
 5. dbt: gold minimal → `gold_daily_counts`, `gold_by_region`, `gold_by_magnitude_band`.
 6. Test pytest untuk parser + dbt tests dasar (`unique` & `not_null` pada `event_id`).
@@ -269,7 +270,7 @@ uv run pytest
    `DBT_TARGET`. Belum perlu filter, chart, atau text-to-SQL — itu Fase 3.
 
 **Selesai jika:** `ingest → dbt build` jalan lokal tanpa error, workflow
-GitHub Actions berhasil menulis ke R2 + MotherDuck, dan Streamlit minimal
+GitHub Actions berhasil menulis ke MotherDuck, dan Streamlit minimal
 tampil di lokal dengan data nyata.
 
 ### Fase 2 — Kualitas & alert

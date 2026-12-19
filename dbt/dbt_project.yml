@@ -9,15 +9,10 @@ test-paths: ["tests"]
 target-path: target
 clean-targets: [target, dbt_packages]
 
-vars:
-  # Run incremental bronze hanya membaca partisi dt >= hari ini - N hari (UTC).
-  # Lokasi file bronze diatur macro bronze_bmkg_glob() (local / r2).
-  bronze_lookback_days: 2
-
 models:
   indonesia_earthquake:
     bronze:
-      +materialized: incremental
+      +materialized: view
     silver:
       +materialized: table
     gold:

@@ -1,4 +1,4 @@
-# Ingest BMKG -> R2 (bronze), lalu dbt build -> MotherDuck (silver & gold).
+# Ingest BMKG -> MotherDuck raw.bmkg_files (bronze), lalu dbt build -> silver & gold.
 # Repo harus publik supaya menit GitHub Actions gratis tidak terbatas.
 name: ingest
 
@@ -19,12 +19,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
-      STORAGE_BACKEND: r2
+      STORAGE_BACKEND: motherduck
       DBT_TARGET: prod
-      R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
-      R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
-      R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
-      R2_BUCKET: ${{ secrets.R2_BUCKET }}
       MOTHERDUCK_TOKEN: ${{ secrets.MOTHERDUCK_TOKEN }}
     steps:
       - uses: actions/checkout@v4
@@ -38,7 +34,7 @@ jobs:
 
       # Kalau satu feed gagal, feed lain tetap tersimpan dan dbt tetap jalan;
       # job baru ditandai gagal di langkah terakhir.
-      - name: Ingest BMKG ke R2
+      - name: Ingest BMKG ke MotherDuck
         id: ingest
         continue-on-error: true
         run: uv run python -m ingestion.main
@@ -49,5 +45,5 @@ jobs:
       - name: Gagalkan job kalau ingest error
         if: steps.ingest.outcome == 'failure'
         run: |
-          echo "Ingest BMKG gagal untuk minimal satu feed, lihat log langkah 'Ingest BMKG ke R2'."
+          echo "Ingest BMKG gagal untuk minimal satu feed, lihat log langkah 'Ingest BMKG ke MotherDuck'."
           exit 1

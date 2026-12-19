@@ -11,8 +11,8 @@ dependencies = [
     "dbt-core>=1.10,<1.12",
     "dbt-duckdb>=1.8",
     "streamlit>=1.36",
-    # >=1.35: dukungan IfNoneMatch di put_object (tulis R2 tanpa menimpa)
-    "boto3>=1.35",
+    # dipakai langsung oleh ingestion (bronze di MotherDuck); sebelumnya transitif dari dbt-duckdb
+    "duckdb>=1.1",
 ]
 
 [dependency-groups]

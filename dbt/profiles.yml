@@ -9,13 +9,5 @@ indonesia_earthquake:
     prod:
       type: duckdb
       # token dibaca otomatis dari env MOTHERDUCK_TOKEN
-      path: "md:indonesia_earthquake"
+      path: "md:{{ env_var('MOTHERDUCK_DATABASE', 'indonesia_earthquake') }}"
       threads: 1
-      extensions:
-        - httpfs
-      # kredensial R2 untuk membaca bronze (r2://...), dari env; tidak ada nilai hardcode
-      secrets:
-        - type: r2
-          key_id: "{{ env_var('R2_ACCESS_KEY_ID', '') }}"
-          secret: "{{ env_var('R2_SECRET_ACCESS_KEY', '') }}"
-          account_id: "{{ env_var('R2_ACCOUNT_ID', '') }}"
