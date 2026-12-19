@@ -1,5 +1,6 @@
 """Smoke test dashboard Streamlit dengan DuckDB sementara (tanpa network)."""
 
+import json
 from pathlib import Path
 
 import duckdb
@@ -44,6 +45,18 @@ def test_shows_latest_20_in_wib_and_bmkg_footer(monkeypatch, tmp_path):
     # event terbaru: 2026-12-01 24:00 UTC = 2026-12-02 07:00 WIB
     assert table["Waktu (WIB)"].iloc[0] == "02-12-2026 07:00:00"
     assert any("Sumber data" in c.value and "BMKG" in c.value for c in at.caption)
+
+def test_map_points_have_tooltip_details(monkeypatch, tmp_path):
+    make_db(tmp_path, 3)
+    at = run_app(monkeypatch, tmp_path)
+
+    chart = at.get("deck_gl_json_chart")[0].proto
+    assert "{region}" in chart.tooltip and "{magnitude}" in chart.tooltip
+    points = json.loads(chart.json)["layers"][0]["data"]
+    assert len(points) == 3
+    assert points[0]["time_wib"] == "01-12-2026 09:00 WIB"
+    assert points[0]["region"] == "Contoh"
+    assert points[0]["felt"] == "-"
 
 def test_missing_database_shows_error(monkeypatch, tmp_path):
     at = run_app(monkeypatch, tmp_path)

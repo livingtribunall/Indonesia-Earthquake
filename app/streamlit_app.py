@@ -12,6 +12,7 @@ from pathlib import Path
 
 import duckdb
 import pandas as pd
+import pydeck as pdk
 import streamlit as st
 
 LATEST_LIMIT = 20
@@ -51,11 +52,48 @@ def load_events(path: str) -> pd.DataFrame:
     )
     return df
 
+MAP_TOOLTIP = {
+    "html": (
+        "<b>M {magnitude}</b> · {time_wib}<br/>"
+        "{region}<br/>"
+        "Kedalaman: {depth_km} km<br/>"
+        "Dirasakan: {felt}"
+    ),
+    "style": {"fontSize": "12px"},
+}
+
+def map_points(df: pd.DataFrame) -> pd.DataFrame:
+    """Data titik peta; semua kolom tooltip berupa teks/angka biasa supaya bisa diserialisasi."""
+    return pd.DataFrame(
+        {
+            "latitude": df["latitude"],
+            "longitude": df["longitude"],
+            "magnitude": df["magnitude"],
+            "depth_km": df["depth_km"].fillna(0).round().astype(int),
+            "region": df["region"].fillna("-"),
+            "felt": df["felt_description"].fillna("-"),
+            "time_wib": df["event_time_wib"].dt.strftime("%d-%m-%Y %H:%M WIB"),
+            # radius (meter) membesar mengikuti magnitudo supaya gempa besar menonjol
+            "radius": df["magnitude"].clip(lower=1) ** 2 * 1500,
+        }
+    )
+
 def render_map(df: pd.DataFrame) -> None:
-    points = df[["latitude", "longitude", "magnitude"]].copy()
-    # radius (meter) membesar mengikuti magnitudo supaya gempa besar menonjol
-    points["size"] = points["magnitude"].clip(lower=1) ** 2 * 1500
-    st.map(points, latitude="latitude", longitude="longitude", size="size", zoom=3)
+    # pydeck (bawaan streamlit) dipakai alih-alih st.map karena st.map tidak punya tooltip
+    layer = pdk.Layer(
+        "ScatterplotLayer",
+        data=map_points(df),
+        get_position=["longitude", "latitude"],
+        get_radius="radius",
+        get_fill_color=[220, 38, 38, 160],
+        get_line_color=[255, 255, 255, 200],
+        line_width_min_pixels=1,
+        stroked=True,
+        pickable=True,
+    )
+    view = pdk.ViewState(latitude=-2.5, longitude=118.0, zoom=3.6)
+    deck = pdk.Deck(layers=[layer], initial_view_state=view, tooltip=MAP_TOOLTIP)
+    st.pydeck_chart(deck, height=480)
 
 def render_latest_table(df: pd.DataFrame) -> None:
     latest = df.head(LATEST_LIMIT)
