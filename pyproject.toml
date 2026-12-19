@@ -1,0 +1,34 @@
+[project]
+name = "indonesia-earthquake-data-platform"
+version = "0.1.0"
+description = "Pipeline data gempa Indonesia dari BMKG (bronze -> silver -> gold) + dashboard Streamlit."
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "httpx>=0.27",
+    # <1.12: 1.12 menarik dbt-core-experimental-parser yang build-nya download wheel
+    # dari GitHub saat install (gagal SSL di mesin lokal). Naikkan kalau sudah stabil.
+    "dbt-core>=1.10,<1.12",
+    "dbt-duckdb>=1.8",
+    "streamlit>=1.36",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8",
+    "ruff>=0.6",
+]
+
+[tool.uv]
+package = false
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+extend-exclude = ["data", "dbt/target", "dbt/dbt_packages"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
