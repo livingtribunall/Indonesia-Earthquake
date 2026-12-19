@@ -1,0 +1,66 @@
+version: 2
+
+models:
+  - name: gold_daily_counts
+    description: Jumlah gempa per hari berdasarkan tanggal UTC (WIB = UTC+7).
+    columns:
+      - name: event_date_utc
+        description: Tanggal kejadian (UTC).
+        data_tests:
+          - unique
+          - not_null
+      - name: event_count
+        description: Jumlah gempa pada tanggal tersebut.
+      - name: m5_plus_count
+        description: Jumlah gempa dengan magnitudo >= 5.0.
+      - name: felt_count
+        description: Jumlah gempa yang tercatat dirasakan.
+      - name: max_magnitude
+        description: Magnitudo terbesar pada tanggal tersebut.
+      - name: avg_magnitude
+        description: Rata-rata magnitudo (2 desimal).
+
+  - name: gold_by_region
+    description: >
+      Ringkasan gempa per wilayah, berdasarkan tempat acuan yang disebut BMKG
+      (mis. "Seram Bagian Timur"). Event yang wilayahnya tidak bisa di-parse
+      dikelompokkan sebagai region_key UNKNOWN.
+    columns:
+      - name: region_key
+        description: Kunci wilayah (huruf besar tanpa spasi), mis. "SERAMBAGIANTIMUR".
+        data_tests:
+          - unique
+          - not_null
+      - name: region_name
+        description: Nama wilayah untuk ditampilkan, mis. "Seram Bagian Timur".
+      - name: event_count
+        description: Jumlah gempa di wilayah tersebut.
+      - name: m5_plus_count
+        description: Jumlah gempa dengan magnitudo >= 5.0.
+      - name: felt_count
+        description: Jumlah gempa yang tercatat dirasakan.
+      - name: max_magnitude
+        description: Magnitudo terbesar di wilayah tersebut.
+      - name: avg_magnitude
+        description: Rata-rata magnitudo (2 desimal).
+      - name: last_event_time_utc
+        description: Waktu gempa terakhir di wilayah tersebut (UTC).
+
+  - name: gold_by_magnitude_band
+    description: Jumlah gempa per rentang magnitudo; semua rentang selalu ada walau 0 event.
+    columns:
+      - name: band_order
+        description: Urutan rentang untuk sorting (1 = terkecil).
+        data_tests:
+          - unique
+          - not_null
+      - name: magnitude_band
+        description: Label rentang, mis. "5.0 - 5.9".
+      - name: min_magnitude
+        description: Batas bawah rentang (inklusif); null = tanpa batas bawah.
+      - name: max_magnitude_exclusive
+        description: Batas atas rentang (eksklusif); null = tanpa batas atas.
+      - name: event_count
+        description: Jumlah gempa dalam rentang ini.
+      - name: felt_count
+        description: Jumlah gempa dalam rentang ini yang tercatat dirasakan.

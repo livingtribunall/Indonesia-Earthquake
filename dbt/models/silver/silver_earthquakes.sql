@@ -53,30 +53,81 @@ keyed as (
         and latitude is not null
         and longitude is not null
         and magnitude is not null
+),
+
+deduped as (
+    select
+        event_id,
+        -- kolom kunci identik untuk semua record dengan event_id yang sama
+        any_value(event_time_utc) as event_time_utc,
+        any_value(latitude) as latitude,
+        any_value(longitude) as longitude,
+        any_value(magnitude) as magnitude,
+        -- kolom lain: nilai non-null dari record terbaru (lalu prioritas feed)
+        first(depth_km order by ingested_at desc, feed_priority)
+            filter (where depth_km is not null) as depth_km,
+        first(region order by ingested_at desc, feed_priority)
+            filter (where region is not null) as region,
+        first(potential order by ingested_at desc, feed_priority)
+            filter (where potential is not null) as potential,
+        first(felt_description order by ingested_at desc, feed_priority)
+            filter (where felt_description is not null) as felt_description,
+        first(felt_mmi_max order by ingested_at desc, feed_priority)
+            filter (where felt_description is not null) as felt_mmi_max,
+        first(shakemap order by ingested_at desc, feed_priority)
+            filter (where shakemap is not null) as shakemap,
+        array_to_string(list_sort(list_distinct(list(feed))), ',') as feeds,
+        min(ingested_at) as first_ingested_at,
+        max(ingested_at) as last_ingested_at
+    from keyed
+    group by event_id
+),
+
+with_place_raw as (
+    select
+        *,
+        -- Nama tempat acuan setelah "<jarak> km <arah>", untuk dua format Wilayah:
+        --   felt/latest: "Pusat gempa berada di laut 201 km barat daya Seram Bagian Timur"
+        --   m5:          "201 km BaratDaya SERAMBAGIANTIMUR-MALUKU"
+        nullif(regexp_extract(
+            region,
+            '(?i)[0-9]+(?:\.[0-9]+)?\s*km\s+'
+            || '(?:barat\s*daya|barat\s*laut|timur\s*laut|tenggara|utara|selatan|barat|timur)'
+            || '\s+(.+)$',
+            1
+        ), '') as place_raw
+    from deduped
+),
+
+with_place as (
+    select
+        *,
+        -- format m5 (huruf besar semua): buang akhiran provinsi "-MALUKU";
+        -- format kalimat: buang tambahan setelah koma ("Jantho, Aceh Besar" -> "Jantho")
+        case
+            when regexp_matches(place_raw, '[a-z]') then trim(split_part(place_raw, ',', 1))
+            else trim(split_part(place_raw, '-', 1))
+        end as region_place
+    from with_place_raw
 )
 
 select
     event_id,
-    -- kolom kunci identik untuk semua record dengan event_id yang sama
-    any_value(event_time_utc) as event_time_utc,
-    any_value(latitude) as latitude,
-    any_value(longitude) as longitude,
-    any_value(magnitude) as magnitude,
-    -- kolom lain: nilai non-null dari record terbaru (lalu prioritas feed)
-    first(depth_km order by ingested_at desc, feed_priority) filter (where depth_km is not null)
-        as depth_km,
-    first(region order by ingested_at desc, feed_priority) filter (where region is not null)
-        as region,
-    first(potential order by ingested_at desc, feed_priority) filter (where potential is not null)
-        as potential,
-    first(felt_description order by ingested_at desc, feed_priority)
-        filter (where felt_description is not null) as felt_description,
-    first(felt_mmi_max order by ingested_at desc, feed_priority)
-        filter (where felt_description is not null) as felt_mmi_max,
-    first(shakemap order by ingested_at desc, feed_priority) filter (where shakemap is not null)
-        as shakemap,
-    array_to_string(list_sort(list_distinct(list(feed))), ',') as feeds,
-    min(ingested_at) as first_ingested_at,
-    max(ingested_at) as last_ingested_at
-from keyed
-group by event_id
+    event_time_utc,
+    latitude,
+    longitude,
+    magnitude,
+    depth_km,
+    region,
+    region_place,
+    -- kunci grouping: huruf besar tanpa spasi/tanda baca, sehingga
+    -- "Seram Bagian Timur" dan "SERAMBAGIANTIMUR" jadi satu
+    nullif(regexp_replace(upper(region_place), '[^A-Z0-9]', '', 'g'), '') as region_key,
+    potential,
+    felt_description,
+    felt_mmi_max,
+    shakemap,
+    feeds,
+    first_ingested_at,
+    last_ingested_at
+from with_place

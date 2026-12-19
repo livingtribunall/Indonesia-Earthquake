@@ -37,6 +37,15 @@ models:
           Deskripsi lokasi dari BMKG, mis. "Pusat gempa berada di laut 201 km
           barat daya Seram Bagian Timur" atau "201 km BaratDaya SERAMBAGIANTIMUR-MALUKU".
           Diambil dari record terbaru; format bisa beda tergantung feed.
+      - name: region_place
+        description: >
+          Nama tempat acuan yang diambil dari region (kabupaten/kota/pulau),
+          mis. "Seram Bagian Timur". Untuk event yang hanya ada di feed m5
+          formatnya huruf besar tanpa spasi, mis. "SERAMBAGIANTIMUR".
+      - name: region_key
+        description: >
+          Kunci pengelompokan wilayah: region_place huruf besar tanpa spasi dan
+          tanda baca, mis. "SERAMBAGIANTIMUR". Dipakai untuk agregasi per wilayah.
       - name: potential
         description: Keterangan potensi tsunami dari BMKG (bisa null).
       - name: felt_description
