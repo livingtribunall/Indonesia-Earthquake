@@ -1,0 +1,46 @@
+# Keep-alive: GitHub menonaktifkan scheduled workflow di repo publik yang tidak ada
+# aktivitas ±60 hari. Seminggu sekali status.json (ringkasan dataset) di-update dan
+# di-commit, supaya cron ingest tetap jalan. Mingguan, bukan tiap ingest, supaya
+# riwayat commit tidak penuh.
+name: keepalive
+
+on:
+  schedule:
+    - cron: "17 3 * * 1"   # Senin 03:17 UTC
+  workflow_dispatch:
+
+concurrency:
+  group: keepalive
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  keepalive:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      DBT_TARGET: prod
+      MOTHERDUCK_TOKEN: ${{ secrets.MOTHERDUCK_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+
+      - name: Install dependency
+        run: uv sync --frozen --no-dev
+
+      - name: Tulis status.json
+        run: uv run python -m ingestion.status status.json
+
+      - name: Commit status.json
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add status.json
+          git diff --cached --quiet && exit 0
+          git commit -m "chore: update status.json"
+          git push

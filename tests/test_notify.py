@@ -86,3 +86,14 @@ def test_skips_without_telegram_config(monkeypatch):
 
 def test_rejects_unknown_command():
     assert notify.main(["foo"]) == 2
+
+def test_status_summary():
+    from ingestion import status
+
+    result = status.build_status(make_warehouse(), NOW)
+    assert result["total_events"] == 3
+    assert result["latest_event_utc"] == "2026-12-19T08:00:00Z"
+    assert result["events_last_7d"] == 3
+    assert result["max_magnitude_last_7d"] == 6.1
+    assert result["updated_at_utc"] == "2026-12-20T00:00:00Z"
+    assert "BMKG" in result["source"]
