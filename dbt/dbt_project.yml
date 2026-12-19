@@ -1,0 +1,22 @@
+name: indonesia_earthquake
+version: "0.1.0"
+config-version: 2
+profile: indonesia_earthquake
+
+model-paths: ["models"]
+macro-paths: ["macros"]
+test-paths: ["tests"]
+target-path: target
+clean-targets: [target, dbt_packages]
+
+vars:
+  # Glob file bronze BMKG (lokal). Path relatif terhadap folder tempat dbt
+  # dijalankan, yaitu root repo (lihat perintah di CLAUDE.md).
+  bronze_bmkg_glob: "{{ env_var('LOCAL_DATA_DIR', './data') }}/bronze/bmkg/*/dt=*/*.json"
+
+models:
+  indonesia_earthquake:
+    bronze:
+      +materialized: view
+    silver:
+      +materialized: table

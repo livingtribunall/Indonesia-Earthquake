@@ -1,0 +1,57 @@
+version: 2
+
+models:
+  - name: silver_earthquakes
+    description: >
+      Satu baris per gempa yang pernah tercatat di feed BMKG (latest, m5, felt)
+      sejak pipeline berjalan. Sudah di-parse, bertipe, dan di-dedup. Semua waktu
+      dalam UTC (WIB = UTC+7).
+    columns:
+      - name: event_id
+        description: >
+          ID event buatan (BMKG tidak memberi ID): md5 dari waktu UTC, latitude,
+          longitude (2 desimal), dan magnitudo (1 desimal).
+        data_tests:
+          - unique
+          - not_null
+      - name: event_time_utc
+        description: Waktu kejadian gempa (UTC).
+        data_tests:
+          - not_null
+      - name: latitude
+        description: Lintang episenter dalam derajat desimal (negatif = selatan).
+        data_tests:
+          - not_null
+      - name: longitude
+        description: Bujur episenter dalam derajat desimal (positif = timur).
+        data_tests:
+          - not_null
+      - name: magnitude
+        description: Magnitudo gempa.
+        data_tests:
+          - not_null
+      - name: depth_km
+        description: Kedalaman hiposenter dalam kilometer.
+      - name: region
+        description: >
+          Deskripsi lokasi dari BMKG, mis. "Pusat gempa berada di laut 201 km
+          barat daya Seram Bagian Timur" atau "201 km BaratDaya SERAMBAGIANTIMUR-MALUKU".
+          Diambil dari record terbaru; format bisa beda tergantung feed.
+      - name: potential
+        description: Keterangan potensi tsunami dari BMKG (bisa null).
+      - name: felt_description
+        description: >
+          Daerah yang merasakan beserta skala MMI dalam teks bebas, mis.
+          "III-IV Bima, II Dompu". Null kalau gempa tidak tercatat dirasakan.
+      - name: felt_mmi_max
+        description: Skala MMI tertinggi (1-12) yang disebut di felt_description.
+      - name: shakemap
+        description: >
+          Nama file gambar shakemap (hanya untuk gempa yang pernah jadi gempa
+          terbaru); URL lengkap https://cdn.bmkg.go.id/<shakemap>.
+      - name: feeds
+        description: Daftar feed tempat event muncul, dipisah koma (mis. "felt,m5").
+      - name: first_ingested_at
+        description: Pertama kali event ini di-ingest (UTC).
+      - name: last_ingested_at
+        description: Terakhir kali event ini terlihat di feed BMKG (UTC).

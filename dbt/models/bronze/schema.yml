@@ -1,0 +1,39 @@
+version: 2
+
+models:
+  - name: bronze_bmkg_records
+    description: >
+      Record gempa mentah dari file bronze BMKG, satu baris per record per file
+      yang di-ingest. Semua kolom *_raw masih string apa adanya dari BMKG; satu
+      gempa bisa muncul berkali-kali (lintas run dan lintas feed).
+    columns:
+      - name: source_file
+        description: Path file bronze asal record.
+      - name: feed
+        description: "Feed BMKG asal record: latest, m5 (M >= 5.0), atau felt (dirasakan)."
+      - name: ingested_at
+        description: Waktu file di-ingest (UTC), diambil dari nama file.
+      - name: date_wib_raw
+        description: Field Tanggal, mis. "19 Des 2026" (WIB, nama bulan Indonesia).
+      - name: time_wib_raw
+        description: Field Jam, mis. "13:03:03 WIB".
+      - name: datetime_utc_raw
+        description: Field DateTime, ISO 8601 UTC, mis. "2026-12-19T06:03:03+00:00".
+      - name: coordinates_raw
+        description: Field Coordinates, "lat,lon", mis. "-4.92,130.44".
+      - name: latitude_raw
+        description: Field Lintang, mis. "4.92 LS" (tanpa tanda minus).
+      - name: longitude_raw
+        description: Field Bujur, mis. "130.44 BT".
+      - name: magnitude_raw
+        description: Field Magnitude, mis. "5.9".
+      - name: depth_raw
+        description: Field Kedalaman, mis. "15 km".
+      - name: region_raw
+        description: Field Wilayah; formatnya beda antar-feed untuk event yang sama.
+      - name: potential_raw
+        description: Field Potensi (hanya feed latest dan m5).
+      - name: felt_raw
+        description: Field Dirasakan, teks bebas skala MMI (hanya feed latest dan felt).
+      - name: shakemap_raw
+        description: Field Shakemap, nama file gambar (hanya feed latest).
