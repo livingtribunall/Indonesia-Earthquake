@@ -1,0 +1,95 @@
+# Eval set text-to-SQL: pertanyaan + SQL yang benar (gold).
+# Diukur dengan execution accuracy: hasil SQL dari LLM dibandingkan dengan hasil
+# SQL gold di database yang sama (lihat app/eval/run_eval.py).
+#
+# ordered: true  -> urutan baris ikut dinilai (pertanyaan "top N", "terbaru", dst.)
+# {today_wib}    -> diganti tanggal hari ini (WIB), sama dengan yang diberikan ke LLM
+#
+# sql boleh berupa daftar beberapa SQL gold; jawaban benar kalau cocok dengan salah satu
+# (mis. lokasi boleh dijawab dengan region lengkap atau region_place).
+#
+# SQL gold sengaja memilih kolom seminimal mungkin; jawaban LLM boleh punya kolom
+# tambahan asal semua kolom gold ada di hasilnya.
+
+- question: Berapa jumlah gempa yang tercatat?
+  sql: select count(*) from silver_earthquakes
+
+- question: Berapa gempa dengan magnitudo 5 atau lebih?
+  sql: select count(*) from silver_earthquakes where magnitude >= 5
+
+- question: Berapa magnitudo gempa terbesar?
+  sql: select max(magnitude) from silver_earthquakes
+
+- question: Berapa rata-rata kedalaman gempa dalam km?
+  sql: select avg(depth_km) from silver_earthquakes
+
+- question: Gempa terbesar terjadi di mana?
+  sql:
+    - select region_place from silver_earthquakes order by magnitude desc limit 1
+    - select region from silver_earthquakes order by magnitude desc limit 1
+
+- question: Tampilkan 5 gempa terbesar beserta magnitudonya
+  ordered: true
+  sql: |
+    select magnitude from silver_earthquakes order by magnitude desc, event_time_utc desc limit 5
+
+- question: Kapan gempa terakhir terjadi (WIB)?
+  sql: |
+    select max(event_time_utc) + interval 7 hour from silver_earthquakes
+
+- question: Berapa gempa yang dirasakan masyarakat?
+  sql: select count(*) from silver_earthquakes where felt_description is not null
+
+- question: Gempa apa saja yang dirasakan di Bima?
+  sql: |
+    select magnitude from silver_earthquakes where felt_description ilike '%bima%'
+
+- question: Berapa gempa dengan kedalaman lebih dari 300 km?
+  sql: select count(*) from silver_earthquakes where depth_km > 300
+
+- question: Gempa paling dalam ada di mana dan berapa kedalamannya?
+  sql:
+    - select region_place, depth_km from silver_earthquakes order by depth_km desc limit 1
+    - select region, depth_km from silver_earthquakes order by depth_km desc limit 1
+
+- question: Berapa jumlah gempa per hari (tanggal WIB)?
+  ordered: false
+  sql: |
+    select cast(event_time_utc + interval 7 hour as date), count(*)
+    from silver_earthquakes group by 1
+
+- question: Pada tanggal berapa (WIB) paling banyak terjadi gempa?
+  sql: |
+    select cast(event_time_utc + interval 7 hour as date) as d
+    from silver_earthquakes group by d order by count(*) desc, d desc limit 1
+
+- question: Berapa gempa yang terjadi pada 18 Desember 2026 WIB?
+  sql: |
+    select count(*) from silver_earthquakes
+    where cast(event_time_utc + interval 7 hour as date) = date '2026-12-18'
+
+- question: Berapa gempa dalam 7 hari terakhir (termasuk hari ini)?
+  sql: |
+    select count(*) from silver_earthquakes
+    where cast(event_time_utc + interval 7 hour as date) > date '{today_wib}' - interval 7 day
+
+# wilayah teratas bisa seri, jadi yang dinilai jumlahnya, bukan nama wilayahnya
+- question: Berapa kali gempa terjadi di wilayah yang paling sering gempa?
+  sql: |
+    select max(event_count) from gold_by_region where region_key <> 'UNKNOWN'
+
+- question: Berapa gempa di sekitar Tanggamus?
+  sql: select count(*) from silver_earthquakes where region ilike '%tanggamus%'
+
+- question: Berapa jumlah gempa per rentang magnitudo?
+  sql: select magnitude_band, event_count from gold_by_magnitude_band
+
+- question: Berapa gempa yang skala MMI tertingginya IV atau lebih?
+  sql: select count(*) from silver_earthquakes where felt_mmi_max >= 4
+
+- question: Gempa di Poso berapa kali dan berapa magnitudo terbesarnya?
+  sql: |
+    select count(*), max(magnitude) from silver_earthquakes where region ilike '%poso%'
+
+- question: Berapa gempa yang lokasinya di selatan khatulistiwa?
+  sql: select count(*) from silver_earthquakes where latitude < 0

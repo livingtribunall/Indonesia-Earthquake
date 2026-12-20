@@ -179,3 +179,29 @@ def test_page_without_llm_key_shows_error(monkeypatch):
     at.run()
     assert not at.exception, at.exception
     assert "belum dikonfigurasi" in at.error[0].value
+
+def test_eval_results_match():
+    sys.path.insert(0, str(APP_DIR / "eval"))
+    import pandas as pd
+    import run_eval
+
+    gold = pd.DataFrame({"m": [5.0, 6.8]})
+    # nama kolom, kolom tambahan, dan urutan diabaikan (kecuali ordered)
+    pred = pd.DataFrame({"wilayah": ["a", "b"], "magnitudo": [6.8, 5.0]})
+    assert run_eval.results_match(gold, pred)
+    assert not run_eval.results_match(gold, pred, ordered=True)
+    assert not run_eval.results_match(gold, pred.head(1))
+    assert not run_eval.results_match(gold, pd.DataFrame({"x": [5.0, 6.9]}))
+    # float dibulatkan 2 desimal
+    assert run_eval.results_match(pd.DataFrame({"a": [9.3333]}), pd.DataFrame({"b": [9.333]}))
+
+def test_eval_questions_gold_sql_runs(tmp_path):
+    sys.path.insert(0, str(APP_DIR / "eval"))
+    import run_eval
+
+    questions = run_eval.load_questions()
+    assert len(questions) >= 20
+    for item in questions:
+        sqls = item["sql"] if isinstance(item["sql"], list) else [item["sql"]]
+        for sql in sqls:
+            text_to_sql.validate_sql(sql.replace("{today_wib}", "2026-12-20"))

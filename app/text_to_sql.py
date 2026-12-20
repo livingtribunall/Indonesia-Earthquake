@@ -121,6 +121,8 @@ Aturan:
 - Semua kolom waktu dalam UTC. Pengguna berada di Indonesia: tafsirkan tanggal/jam
   dalam WIB (UTC+7), mis. tanggal WIB = cast(event_time_utc + interval 7 hour as date).
   Hari ini (WIB) = {today_wib}.
+- gold_daily_counts memakai tanggal UTC, jadi untuk pertanyaan per tanggal/hari
+  hitung dari silver_earthquakes dengan tanggal WIB.
 - Untuk pencarian nama wilayah pakai ilike pada region atau region_place.
 - Beri alias kolom yang mudah dibaca. Urutkan hasil kalau relevan.
 - Kalau pertanyaan tidak bisa dijawab dari data ini, balas persis: TIDAK_BISA
