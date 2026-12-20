@@ -7,6 +7,9 @@
 # Redpanda Console: http://localhost:8080
 # ClickHouse HTTP:  http://localhost:8123
 #
+# Port hanya di-bind ke 127.0.0.1: Grafana (tanpa login untuk melihat), Console,
+# dan ClickHouse (password default) tidak terbuka ke jaringan lain.
+#
 # Semua service memakai profile `streaming` supaya `docker compose up` tanpa
 # profile tidak menjalankan apa-apa (mode utama proyek tetap batch di cloud).
 
@@ -37,7 +40,7 @@ services:
       - --kafka-addr=internal://0.0.0.0:9092,external://0.0.0.0:19092
       - --advertise-kafka-addr=internal://redpanda:9092,external://localhost:19092
     ports:
-      - "19092:19092"
+      - "127.0.0.1:19092:19092"
     volumes:
       - redpanda-data:/var/lib/redpanda/data
     healthcheck:
@@ -52,7 +55,7 @@ services:
     environment:
       KAFKA_BROKERS: redpanda:9092
     ports:
-      - "8080:8080"
+      - "127.0.0.1:8080:8080"
     depends_on:
       redpanda:
         condition: service_healthy
@@ -66,7 +69,7 @@ services:
       CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD:-bmkg}
       CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: 0
     ports:
-      - "8123:8123"
+      - "127.0.0.1:8123:8123"
     volumes:
       - clickhouse-data:/var/lib/clickhouse
       - ./streaming/clickhouse/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
@@ -108,7 +111,7 @@ services:
       CLICKHOUSE_USER: ${CLICKHOUSE_USER:-bmkg}
       CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD:-bmkg}
     ports:
-      - "3000:3000"
+      - "127.0.0.1:3000:3000"
     volumes:
       - grafana-data:/var/lib/grafana
       - ./streaming/grafana/provisioning:/etc/grafana/provisioning:ro
