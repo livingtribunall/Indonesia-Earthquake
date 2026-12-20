@@ -13,6 +13,9 @@ dependencies = [
     "streamlit>=1.36",
     # dipakai langsung oleh ingestion (bronze di MotherDuck); sebelumnya transitif dari dbt-duckdb
     "duckdb>=1.1",
+    # dipakai langsung oleh text-to-SQL (baca description di dbt schema.yml);
+    # sudah terpasang sebagai dependency transitif dbt-core
+    "pyyaml>=6",
 ]
 
 [dependency-groups]

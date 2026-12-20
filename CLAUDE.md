@@ -183,6 +183,7 @@ indonesia-earthquake-data-platform/
 │       └── gold/           # agregat per wilayah / magnitudo / waktu
 ├── app/
 │   ├── streamlit_app.py
+│   ├── pages/              # halaman "Tanya data gempa"
 │   └── text_to_sql.py
 ├── streaming/              # Fase 4 saja
 │   └── consumer.py
@@ -235,6 +236,7 @@ MOTHERDUCK_TOKEN=
 MOTHERDUCK_DATABASE=indonesia_earthquake
 LLM_PROVIDER=gemini              # gemini | groq
 LLM_API_KEY=
+LLM_MODEL=                       # opsional; default gemini-flash-lite-latest / llama-3.3-70b-versatile
 TELEGRAM_BOT_TOKEN=              # Fase 2
 TELEGRAM_CHAT_ID=                # Fase 2
 ```
