@@ -239,6 +239,10 @@ LLM_API_KEY=
 LLM_MODEL=                       # opsional; default gemini-flash-lite-latest / llama-3.3-70b-versatile
 TELEGRAM_BOT_TOKEN=              # Fase 2
 TELEGRAM_CHAT_ID=                # Fase 2
+POLL_INTERVAL_SECONDS=           # Fase 4 (streaming lokal); default 60, minimal 30
+CLICKHOUSE_USER=                 # Fase 4; default bmkg
+CLICKHOUSE_PASSWORD=             # Fase 4; default bmkg
+GRAFANA_ADMIN_PASSWORD=          # Fase 4; default admin
 ```
 
 ---

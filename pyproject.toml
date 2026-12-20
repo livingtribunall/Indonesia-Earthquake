@@ -23,6 +23,14 @@ dev = [
     "pytest>=8",
     "ruff>=0.6",
 ]
+# Fase 4 (mode streaming lokal, opsional). Hanya dipasang di image Docker producer/consumer
+# (`uv sync --only-group streaming`), tidak ikut di GitHub Actions / Streamlit Cloud.
+streaming = [
+    # client Kafka untuk Redpanda (Redpanda kompatibel dengan protokol Kafka)
+    "confluent-kafka>=2.5",
+    # fetch BMKG (ingestion.bmkg) + insert ke ClickHouse lewat HTTP interface-nya
+    "httpx>=0.27",
+]
 
 [tool.uv]
 package = false

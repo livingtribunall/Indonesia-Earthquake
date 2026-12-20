@@ -1,0 +1,170 @@
+{
+  "uid": "bmkg-streaming",
+  "title": "Gempa BMKG (streaming)",
+  "tags": ["bmkg", "streaming"],
+  "timezone": "Asia/Jakarta",
+  "refresh": "30s",
+  "schemaVersion": 39,
+  "time": {"from": "now-30d", "to": "now"},
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "Jumlah gempa",
+      "gridPos": {"x": 0, "y": 0, "w": 6, "h": 4},
+      "datasource": {"type": "grafana-clickhouse-datasource", "uid": "clickhouse"},
+      "options": {"reduceOptions": {"calcs": ["lastNotNull"], "fields": "", "values": false}, "colorMode": "none", "graphMode": "none"},
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {"type": "grafana-clickhouse-datasource", "uid": "clickhouse"},
+          "editorType": "sql",
+          "queryType": "table",
+          "format": 1,
+          "rawSql": "SELECT count() AS jumlah FROM bmkg.earthquakes"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Gempa M ≥ 5",
+      "gridPos": {"x": 6, "y": 0, "w": 6, "h": 4},
+      "datasource": {"type": "grafana-clickhouse-datasource", "uid": "clickhouse"},
+      "options": {"reduceOptions": {"calcs": ["lastNotNull"], "fields": "", "values": false}, "colorMode": "none", "graphMode": "none"},
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {"type": "grafana-clickhouse-datasource", "uid": "clickhouse"},
+          "editorType": "sql",
+          "queryType": "table",
+          "format": 1,
+          "rawSql": "SELECT countIf(magnitude >= 5) AS jumlah FROM bmkg.earthquakes"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Magnitudo maks",
+      "gridPos": {"x": 12, "y": 0, "w": 6, "h": 4},
+      "datasource": {"type": "grafana-clickhouse-datasource", "uid": "clickhouse"},
+      "fieldConfig": {"defaults": {"decimals": 1}, "overrides": []},
+      "options": {"reduceOptions": {"calcs": ["lastNotNull"], "fields": "", "values": false}, "colorMode": "none", "graphMode": "none"},
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {"type": "grafana-clickhouse-datasource", "uid": "clickhouse"},
+          "editorType": "sql",
+          "queryType": "table",
+          "format": 1,
+          "rawSql": "SELECT max(magnitude) AS magnitudo FROM bmkg.earthquakes"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "Latency fetch BMKG → ClickHouse (median, 1 jam)",
+      "description": "inserted_at - ingested_at per record: waktu dari producer mulai fetch BMKG sampai baris tersimpan di ClickHouse.",
+      "gridPos": {"x": 18, "y": 0, "w": 6, "h": 4},
+      "datasource": {"type": "grafana-clickhouse-datasource", "uid": "clickhouse"},
+      "fieldConfig": {"defaults": {"unit": "s", "decimals": 2}, "overrides": []},
+      "options": {"reduceOptions": {"calcs": ["lastNotNull"], "fields": "", "values": false}, "colorMode": "none", "graphMode": "none"},
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {"type": "grafana-clickhouse-datasource", "uid": "clickhouse"},
+          "editorType": "sql",
+          "queryType": "table",
+          "format": 1,
+          "rawSql": "SELECT quantile(0.5)(dateDiff('millisecond', ingested_at, inserted_at)) / 1000 AS latency FROM bmkg.earthquake_records WHERE inserted_at > now() - INTERVAL 1 HOUR"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "type": "geomap",
+      "title": "Peta gempa",
+      "gridPos": {"x": 0, "y": 4, "w": 14, "h": 14},
+      "datasource": {"type": "grafana-clickhouse-datasource", "uid": "clickhouse"},
+      "options": {
+        "view": {"id": "coords", "lat": -2.5, "lon": 118, "zoom": 4},
+        "controls": {"showZoom": true, "mouseWheelZoom": true},
+        "basemap": {"type": "default", "name": "Basemap"},
+        "layers": [
+          {
+            "type": "markers",
+            "name": "Gempa",
+            "location": {"mode": "coords", "latitude": "latitude", "longitude": "longitude"},
+            "tooltip": true,
+            "config": {
+              "showLegend": false,
+              "style": {
+                "size": {"field": "magnitude", "fixed": 5, "min": 3, "max": 20},
+                "color": {"fixed": "red"},
+                "opacity": 0.6
+              }
+            }
+          }
+        ],
+        "tooltip": {"mode": "details"}
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {"type": "grafana-clickhouse-datasource", "uid": "clickhouse"},
+          "editorType": "sql",
+          "queryType": "table",
+          "format": 1,
+          "rawSql": "SELECT latitude, longitude, magnitude, depth_km, region, formatDateTime(event_time_utc, '%Y-%m-%d %H:%i WIB', 'Asia/Jakarta') AS waktu_wib FROM bmkg.earthquakes"
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "type": "barchart",
+      "title": "Jumlah gempa per hari (WIB, 30 hari)",
+      "gridPos": {"x": 14, "y": 4, "w": 10, "h": 14},
+      "datasource": {"type": "grafana-clickhouse-datasource", "uid": "clickhouse"},
+      "options": {"xField": "tanggal", "legend": {"showLegend": false}, "xTickLabelRotation": -45},
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {"type": "grafana-clickhouse-datasource", "uid": "clickhouse"},
+          "editorType": "sql",
+          "queryType": "table",
+          "format": 1,
+          "rawSql": "SELECT toString(toDate(event_time_utc, 'Asia/Jakarta')) AS tanggal, count() AS jumlah FROM bmkg.earthquakes WHERE event_time_utc >= now() - INTERVAL 30 DAY GROUP BY tanggal ORDER BY tanggal"
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "type": "table",
+      "title": "20 gempa terakhir",
+      "gridPos": {"x": 0, "y": 18, "w": 24, "h": 10},
+      "datasource": {"type": "grafana-clickhouse-datasource", "uid": "clickhouse"},
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {"type": "grafana-clickhouse-datasource", "uid": "clickhouse"},
+          "editorType": "sql",
+          "queryType": "table",
+          "format": 1,
+          "rawSql": "SELECT formatDateTime(event_time_utc, '%Y-%m-%d %H:%i:%S', 'Asia/Jakarta') AS `Waktu (WIB)`, magnitude AS Magnitudo, depth_km AS `Kedalaman (km)`, region AS Wilayah, potential AS Potensi, felt_description AS Dirasakan, feeds AS Feed FROM bmkg.earthquakes ORDER BY event_time_utc DESC LIMIT 20"
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "type": "text",
+      "title": "",
+      "gridPos": {"x": 0, "y": 28, "w": 24, "h": 2},
+      "options": {
+        "mode": "markdown",
+        "content": "Sumber data: [BMKG (Badan Meteorologi, Klimatologi, dan Geofisika)](https://www.bmkg.go.id/) — [ketentuan penggunaan](https://www.bmkg.go.id/ketentuan-penggunaan)"
+      }
+    }
+  ]
+}

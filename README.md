@@ -120,8 +120,64 @@ Per 20 Desember 2026 (pipeline mulai jalan 19 Desember 2026):
 | Latency data BMKG → dashboard | biasanya ~30 menit, paling lama ~65 menit (jeda cron + 1 menit run + cache dashboard 5 menit) |
 | Run ingest terjadwal yang sukses | 13 dari 13 |
 | Akurasi text-to-SQL (21 pertanyaan, `gemini-flash-lite-latest`) | 18/21 = 86% execution accuracy |
-| Test | 83 test pytest + dbt tests (unique, not null, rentang nilai, accepted values, freshness) |
+| Test | 97 test pytest + dbt tests (unique, not null, rentang nilai, accepted values, freshness) |
 | Biaya | **Rp0** |
+
+## Mode streaming lokal (opsional)
+
+Versi streaming dari pipeline yang sama, jalan di laptop dengan Docker:
+
+```mermaid
+flowchart LR
+    BMKG["BMKG API"] -->|"producer Python<br/>polling tiap 60 detik"| RP["Redpanda<br/>topic bmkg.earthquakes.raw"]
+    RP -->|"consumer Python<br/>parse + event_id"| CH["ClickHouse<br/>ReplacingMergeTree"]
+    CH --> GF["Grafana"]
+```
+
+```bash
+docker compose --profile streaming up -d --build
+```
+
+| URL | Isi |
+|---|---|
+| http://localhost:3000 | Grafana, dashboard "Gempa BMKG (streaming)" (login `admin`/`admin` untuk edit) |
+| http://localhost:8080 | Redpanda Console, untuk melihat pesan di topic |
+| http://localhost:8123 | ClickHouse HTTP (user/password default `bmkg`/`bmkg`) |
+
+Matikan dengan `docker compose --profile streaming down` (tambah `-v` untuk
+menghapus datanya juga).
+
+- **Producer** ([streaming/producer.py](streaming/producer.py)) memakai fetch +
+  retry yang sama dengan ingestion batch, lalu mengirim satu pesan per record
+  gempa (mentah, tanpa parsing). Interval minimal 30 detik supaya tetap jauh di
+  bawah rate limit BMKG.
+- **Consumer** ([streaming/consumer.py](streaming/consumer.py)) mem-parse dengan
+  logika yang sama dengan silver dbt. Kesamaan `event_id` dicek di test, dan
+  saat dicoba ke data nyata 27 dari 27 event cocok dengan silver. Hasilnya di-insert
+  per batch lewat HTTP ClickHouse. Offset di-commit setelah insert sukses
+  (at-least-once).
+- **ClickHouse**: `bmkg.earthquake_records` adalah `ReplacingMergeTree` dengan kunci
+  `(event_id, feed)`, jadi record yang dikirim ulang tiap polling tidak membuat
+  tabel terus membesar. View `bmkg.earthquakes` menggabungkan semua feed jadi
+  satu baris per event dengan aturan yang sama seperti silver.
+
+### Batch serverless vs streaming lokal
+
+Diukur di data nyata yang sama (20 Desember 2026):
+
+| | Batch (GitHub Actions + MotherDuck + dbt) | Streaming (Redpanda + ClickHouse) |
+|---|---|---|
+| Latency fetch BMKG → data siap di-query | ~1 menit per run, ditambah jeda cron ~30 menit (paling lama ~65 menit) | ~2 detik setelah polling; data paling lama ~1 menit (interval polling) |
+| Biaya | Rp0, jalan sendiri di cloud | Rp0, tapi laptop harus terus menyala; untuk hosting 24/7 butuh VM (tidak gratis) |
+| Resource | Tidak ada server | 6 container, ~750 MB RAM (ClickHouse ~400 MB) |
+| Kompleksitas | 1 workflow, model dbt, test dbt | Broker, consumer group, offset, semantik at-least-once, dedup di engine |
+| Dedup & transformasi | SQL dbt, rebuild penuh tiap run, mudah diuji | Parser Python + view ClickHouse, harus dijaga tetap sama dengan dbt |
+| Riwayat | Bronze append-only, bisa diproses ulang kapan saja | Topic Redpanda (retensi terbatas) dan ClickHouse saja |
+
+Kesimpulan: untuk data BMKG (paling banyak 31 record per polling, dan gempa baru
+muncul beberapa kali sehari) batch tiap ~30 menit sudah cukup dan jauh lebih
+murah dioperasikan. Streaming baru sepadan kalau latency menit-an benar-benar
+penting, misalnya untuk alert, dan ada server yang selalu menyala.
 
 ## Keterbatasan data BMKG
 

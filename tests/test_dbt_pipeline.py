@@ -272,3 +272,28 @@ def test_source_freshness(tmp_path, age, expected):
     result = run_dbt(tmp_path, "motherduck", "source freshness")
     statuses = [str(r.status) for r in result.result.results]
     assert statuses == [expected]
+
+def test_streaming_parser_matches_silver(warehouse):
+    # Mode streaming (Fase 4) memakai parser Python sendiri; event_id dan kolom
+    # kuncinya harus sama dengan silver supaya kedua mode bisa dibandingkan.
+    from streaming.parse import parse_record, split_records
+
+    events = {}
+    for key, content in bronze_items():
+        feed = key.split("/")[2]
+        for record in split_records(content):
+            row = parse_record(record, feed, RUN_1)
+            if row is not None:
+                events[row["event_id"]] = row
+    silver = {
+        r[0]: r[1:]
+        for r in warehouse.execute(
+            "select event_id, strftime(event_time_utc, '%Y-%m-%d %H:%M:%S'), latitude,"
+            " longitude, magnitude, depth_km from silver_earthquakes"
+        ).fetchall()
+    }
+    assert set(events) == set(silver)
+    for eid, row in events.items():
+        expected = (row["event_time_utc"], row["latitude"], row["longitude"], row["magnitude"],
+                    row["depth_km"])
+        assert silver[eid] == expected

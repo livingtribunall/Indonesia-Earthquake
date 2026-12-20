@@ -1,0 +1,123 @@
+# Mode streaming lokal (Fase 4, opsional):
+#   docker compose --profile streaming up -d --build
+#
+# BMKG -> producer -> Redpanda (topic bmkg.earthquakes.raw) -> consumer -> ClickHouse -> Grafana
+#
+# Grafana:          http://localhost:3000 (dashboard "Gempa BMKG (streaming)")
+# Redpanda Console: http://localhost:8080
+# ClickHouse HTTP:  http://localhost:8123
+#
+# Semua service memakai profile `streaming` supaya `docker compose up` tanpa
+# profile tidak menjalankan apa-apa (mode utama proyek tetap batch di cloud).
+
+x-app: &app
+  build:
+    context: .
+    dockerfile: streaming/Dockerfile
+  image: indonesia-earthquake-streaming:local
+  restart: unless-stopped
+  environment:
+    KAFKA_BOOTSTRAP_SERVERS: redpanda:9092
+    KAFKA_TOPIC: bmkg.earthquakes.raw
+    CLICKHOUSE_URL: http://clickhouse:8123
+    CLICKHOUSE_USER: ${CLICKHOUSE_USER:-bmkg}
+    CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD:-bmkg}
+    POLL_INTERVAL_SECONDS: ${POLL_INTERVAL_SECONDS:-60}
+
+services:
+  redpanda:
+    profiles: [streaming]
+    image: docker.redpanda.com/redpandadata/redpanda:v25.3.1
+    command:
+      - redpanda
+      - start
+      - --mode=dev-container
+      - --smp=1
+      - --memory=512M
+      - --kafka-addr=internal://0.0.0.0:9092,external://0.0.0.0:19092
+      - --advertise-kafka-addr=internal://redpanda:9092,external://localhost:19092
+    ports:
+      - "19092:19092"
+    volumes:
+      - redpanda-data:/var/lib/redpanda/data
+    healthcheck:
+      test: ["CMD-SHELL", "rpk cluster health | grep -E 'Healthy:.+true'"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  console:
+    profiles: [streaming]
+    image: docker.redpanda.com/redpandadata/console:v3.3.2
+    environment:
+      KAFKA_BROKERS: redpanda:9092
+    ports:
+      - "8080:8080"
+    depends_on:
+      redpanda:
+        condition: service_healthy
+
+  clickhouse:
+    profiles: [streaming]
+    image: clickhouse/clickhouse-server:25.8
+    environment:
+      CLICKHOUSE_DB: bmkg
+      CLICKHOUSE_USER: ${CLICKHOUSE_USER:-bmkg}
+      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD:-bmkg}
+      CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: 0
+    ports:
+      - "8123:8123"
+    volumes:
+      - clickhouse-data:/var/lib/clickhouse
+      - ./streaming/clickhouse/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    ulimits:
+      nofile: {soft: 262144, hard: 262144}
+    healthcheck:
+      test: ["CMD-SHELL", "clickhouse-client --user \"$$CLICKHOUSE_USER\" --password \"$$CLICKHOUSE_PASSWORD\" --query 'EXISTS TABLE bmkg.earthquakes' | grep -q 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  producer:
+    <<: *app
+    profiles: [streaming]
+    command: ["python", "-m", "streaming.producer"]
+    depends_on:
+      redpanda:
+        condition: service_healthy
+
+  consumer:
+    <<: *app
+    profiles: [streaming]
+    command: ["python", "-m", "streaming.consumer"]
+    depends_on:
+      redpanda:
+        condition: service_healthy
+      clickhouse:
+        condition: service_healthy
+
+  grafana:
+    profiles: [streaming]
+    image: grafana/grafana:12.3.1
+    environment:
+      GF_PLUGINS_PREINSTALL_SYNC: grafana-clickhouse-datasource
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin}
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/earthquakes.json
+      CLICKHOUSE_USER: ${CLICKHOUSE_USER:-bmkg}
+      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD:-bmkg}
+    ports:
+      - "3000:3000"
+    volumes:
+      - grafana-data:/var/lib/grafana
+      - ./streaming/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./streaming/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    depends_on:
+      clickhouse:
+        condition: service_healthy
+
+volumes:
+  redpanda-data:
+  clickhouse-data:
+  grafana-data:
