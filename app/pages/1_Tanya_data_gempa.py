@@ -1,6 +1,7 @@
 """Halaman "Tanya data gempa": pertanyaan bahasa alami -> SQL (LLM) -> tabel hasil.
 
-SQL yang dihasilkan selalu ditampilkan ke user, juga kalau ditolak validasi.
+SQL yang dihasilkan tidak ditampilkan ke user (keputusan pemilik proyek); user
+hanya melihat tabel hasil atau pesan error.
 Logika ada di app/text_to_sql.py.
 """
 
@@ -40,7 +41,7 @@ def main() -> None:
     st.divider()
     st.caption(
         "Sumber data: [BMKG](https://www.bmkg.go.id/) (Badan Meteorologi, Klimatologi, "
-        "dan Geofisika). Jawaban dibuat AI dan bisa keliru, periksa SQL-nya."
+        "dan Geofisika). Jawaban dibuat AI dan bisa keliru."
     )
 
 def answer(question: str, config: text_to_sql.LLMConfig) -> None:
@@ -62,7 +63,6 @@ def answer(question: str, config: text_to_sql.LLMConfig) -> None:
             st.error(f"Gagal menghubungi LLM ({config.provider}): {exc}")
             return
 
-        st.code(sql, language="sql")
         try:
             data = text_to_sql.run_query(con, sql)
         except text_to_sql.UnsafeSQLError as exc:

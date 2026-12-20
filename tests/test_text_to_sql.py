@@ -163,13 +163,13 @@ def run_page(monkeypatch, tmp_path, reply: str) -> AppTest:
 def test_page_shows_sql_and_result(monkeypatch, tmp_path):
     sql = "select event_id, magnitude from silver_earthquakes order by magnitude desc limit 3"
     at = run_page(monkeypatch, tmp_path, f"```sql\n{sql}\n```")
-    assert at.code[0].value == sql
+    assert not at.code  # SQL tidak ditampilkan ke user
     assert list(at.dataframe[0].value["event_id"]) == ["ev299", "ev298", "ev297"]
     assert any("BMKG" in c.value for c in at.caption)
 
 def test_page_shows_rejected_sql(monkeypatch, tmp_path):
     at = run_page(monkeypatch, tmp_path, "```sql\nselect * from secret_table\n```")
-    assert at.code[0].value == "select * from secret_table"
+    assert not at.code
     assert "ditolak" in at.error[0].value
     assert not at.dataframe
 

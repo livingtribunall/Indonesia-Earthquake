@@ -293,7 +293,7 @@ tampil di lokal dengan data nyata.
     bukan ditulis ulang manual.
   - **Read-only:** koneksi read-only, hanya izinkan satu statement `SELECT`, tolak
     DDL/DML, paksa `LIMIT`.
-  - Tampilkan SQL yang dihasilkan ke user.
+  - SQL yang dihasilkan **tidak** ditampilkan ke user (diputuskan 2026-12-20).
   - Eval set: `app/eval/questions.yaml` (±20 pertanyaan + SQL yang benar),
     script untuk mengukur akurasi eksekusi.
 
