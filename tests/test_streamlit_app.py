@@ -1,6 +1,7 @@
 """Smoke test dashboard Streamlit dengan DuckDB sementara (tanpa network)."""
 
 import json
+from datetime import date
 from pathlib import Path
 
 import duckdb
@@ -14,6 +15,7 @@ def make_db(data_dir: Path, n: int) -> None:
             """
             create table silver_earthquakes as
             select
+                'ev' || i as event_id,
                 timestamp '2026-12-01 00:00:00' + to_hours(i) as event_time_utc,
                 -2.0 as latitude,
                 120.0 as longitude,
@@ -21,11 +23,15 @@ def make_db(data_dir: Path, n: int) -> None:
                 10.0 as depth_km,
                 'Pusat gempa berada di darat 5 km utara Contoh' as region,
                 'Contoh' as region_place,
+                -- dua wilayah supaya top wilayah punya lebih dari satu grup
+                case when i % 2 = 0 then 'CONTOH' else 'LAIN' end as region_key,
                 cast(null as varchar) as felt_description,
-                'Tidak berpotensi tsunami' as potential
+                cast(null as integer) as felt_mmi_max,
+                'Tidak berpotensi tsunami' as potential,
+                case when i = ? - 1 then '20261201000000.mmi.jpg' end as shakemap
             from range(?) t(i)
             """,
-            [n],
+            [n, n],
         )
 
 def run_app(monkeypatch, data_dir: Path) -> AppTest:
@@ -62,3 +68,36 @@ def test_missing_database_shows_error(monkeypatch, tmp_path):
     at = run_app(monkeypatch, tmp_path)
     assert at.error and "belum ada" in at.error[0].value
     assert not at.dataframe
+
+def test_filters_charts_and_event_detail(monkeypatch, tmp_path):
+    # 25 gempa per jam mulai 2026-12-01 00:00 UTC, magnitudo 4.0 .. 6.4
+    make_db(tmp_path, 25)
+    at = run_app(monkeypatch, tmp_path)
+
+    assert at.metric[0].value == "25"
+    assert at.metric[1].value == "15"  # M >= 5.0: i = 10..24
+    assert len(at.tabs) == 3
+
+    # detail default = gempa terbaru, yang punya shakemap
+    assert "M 6.4" in at.selectbox[0].format_func(at.selectbox[0].value)
+    details = " ".join(m.value for m in at.markdown)
+    assert "Magnitudo:** 6.4" in details
+    assert "cdn.bmkg.go.id/20261201000000.mmi.jpg" in details
+
+    # filter magnitudo 5.0 - 10.0 -> 15 gempa, tabel tetap maks 20 baris
+    at.sidebar.slider[0].set_value((5.0, 10.0)).run()
+    assert not at.exception, at.exception
+    assert at.metric[0].value == "15"
+    assert len(at.dataframe[0].value) == 15
+
+    # filter tanggal WIB 01-12 saja: 00:00-16:00 UTC = 07:00-23:00 WIB (17 gempa, M >= 5: 7)
+    at.sidebar.date_input[0].set_value((date(2026, 12, 1), date(2026, 12, 1))).run()
+    assert not at.exception, at.exception
+    assert at.metric[0].value == "7"
+
+def test_empty_filter_result_shows_info(monkeypatch, tmp_path):
+    make_db(tmp_path, 3)
+    at = run_app(monkeypatch, tmp_path)
+    at.sidebar.slider[0].set_value((9.0, 10.0)).run()
+    assert not at.exception, at.exception
+    assert any("Tidak ada gempa" in i.value for i in at.info)
