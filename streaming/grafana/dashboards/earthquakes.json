@@ -91,7 +91,7 @@
       "options": {
         "view": {"id": "coords", "lat": -2.5, "lon": 118, "zoom": 4},
         "controls": {"showZoom": true, "mouseWheelZoom": true},
-        "basemap": {"type": "default", "name": "Basemap"},
+        "basemap": {"type": "osm-standard", "name": "OpenStreetMap"},
         "layers": [
           {
             "type": "markers",
